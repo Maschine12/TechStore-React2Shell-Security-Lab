@@ -1,0 +1,60 @@
+# Docker Compose - Laboratorio React2Shell
+# Levanta Next.js + PostgreSQL en red aislada
+
+services:
+  # Base de datos PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: rce-lab-db
+    environment:
+      POSTGRES_USER: labuser
+      POSTGRES_PASSWORD: labpass123
+      POSTGRES_DB: labdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - lab-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labuser -d labdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Aplicacion Next.js
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rce-lab-app
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://labuser:labpass123@db:5432/labdb
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+      - NEXT_TELEMETRY_DISABLED=1
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Montar codigo fuente para hot-reload
+      - .:/app
+      # Preservar node_modules del contenedor
+      - /app/node_modules
+      # Preservar carpeta .next para mejor rendimiento
+      - /app/.next
+    networks:
+      - lab-network
+    # Stdin abierto para mejor manejo de señales
+    stdin_open: true
+    tty: true
+
+volumes:
+  postgres_data:
+
+networks:
+  lab-network:
+    driver: bridge

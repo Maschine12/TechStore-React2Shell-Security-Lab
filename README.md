@@ -1,36 +1,248 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Laboratorio React2Shell
 
-## Getting Started
+Laboratorio educativo para demostracion de vulnerabilidades de ejecucion remota de codigo (RCE) en Server Actions de Next.js.
 
-First, run the development server:
+---
+
+## Descripcion
+
+Este proyecto implementa una aplicacion Next.js intencionalmente vulnerable para fines educativos. Demuestra como el uso inseguro de `eval()` en Server Actions puede permitir la ejecucion de codigo arbitrario desde el cliente.
+
+### Componentes
+
+| Componente | Tecnologia | Puerto |
+|------------|------------|--------|
+| Aplicacion Web | Next.js 16 + React 19 | 3000 |
+| Base de Datos | PostgreSQL 15 | 5432 |
+
+### Vulnerabilidades Demostradas
+
+- Ejecucion de codigo via `eval()` en Server Actions
+- Inyeccion de codigo en construccion dinamica de funciones
+- Acceso a modulos del sistema (`child_process`, `fs`, `os`)
+
+---
+
+## Requisitos
+
+- Docker Desktop instalado
+- Docker Compose v2.x
+- 2 GB de RAM disponible
+
+---
+
+## Construccion y Ejecucion
+
+### 1. Clonar o Descargar el Proyecto
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd nextjs-rce-lab
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Construir los Contenedores
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+docker-compose build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 3. Iniciar el Laboratorio
 
-## Learn More
+```bash
+docker-compose up
+```
 
-To learn more about Next.js, take a look at the following resources:
+Para ejecutar en segundo plano:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+docker-compose up -d
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 4. Verificar Estado
 
-## Deploy on Vercel
+```bash
+docker-compose ps
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Salida esperada:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+NAME            SERVICE   STATUS    PORTS
+rce-lab-app     app       running   0.0.0.0:3000->3000/tcp
+rce-lab-db      db        running   0.0.0.0:5432->5432/tcp
+```
+
+### 5. Acceder a la Aplicacion
+
+Abrir en el navegador:
+
+```
+http://localhost:3000
+```
+
+---
+
+## Estructura del Proyecto
+
+```
+nextjs-rce-lab/
+├── docker-compose.yml      # Orquestacion de contenedores
+├── Dockerfile              # Imagen de Next.js
+├── .env                    # Variables de entorno
+├── init.sql                # Datos iniciales de PostgreSQL
+├── package.json            # Dependencias de Node.js
+├── lib/
+│   └── db.ts               # Conexion a base de datos
+├── app/
+│   ├── page.tsx            # Interfaz del laboratorio
+│   ├── layout.tsx          # Layout principal
+│   └── actions/
+│       └── products.ts     # Server Actions (vulnerables)
+└── docs/
+    └── KALI_GUIDE.md       # Guia de pruebas desde Kali Linux
+```
+
+---
+
+## Comandos Utiles
+
+### Logs en Tiempo Real
+
+```bash
+# Ver logs de todos los servicios
+docker-compose logs -f
+
+# Ver logs solo de la aplicacion
+docker-compose logs -f app
+
+# Ver logs solo de la base de datos
+docker-compose logs -f db
+```
+
+### Reiniciar Servicios
+
+```bash
+# Reiniciar todo
+docker-compose restart
+
+# Reiniciar solo la aplicacion
+docker-compose restart app
+```
+
+### Detener el Laboratorio
+
+```bash
+docker-compose down
+```
+
+### Detener y Eliminar Volumenes
+
+```bash
+docker-compose down -v
+```
+
+### Reconstruir desde Cero
+
+```bash
+docker-compose down -v
+docker-compose build --no-cache
+docker-compose up
+```
+
+---
+
+## Configuracion de Red
+
+### Acceso desde Otra Maquina (Kali Linux)
+
+1. Obtener la IP del host Windows:
+
+```cmd
+ipconfig
+```
+
+2. Desde Kali, acceder usando la IP:
+
+```bash
+curl http://192.168.1.100:3000
+```
+
+### Firewall de Windows
+
+Si hay problemas de conectividad, permitir el puerto 3000:
+
+```cmd
+netsh advfirewall firewall add rule name="Lab NextJS" dir=in action=allow protocol=tcp localport=3000
+```
+
+---
+
+## Pruebas de Vulnerabilidad
+
+### Desde el Navegador
+
+1. Ir a http://localhost:3000
+2. En el campo "Debug Endpoint", ingresar:
+   - `1+1` (prueba basica)
+   - `process.cwd()` (directorio actual)
+   - `require("os").hostname()` (nombre del host)
+
+### Desde Terminal
+
+```bash
+curl -s "http://localhost:3000" \
+  -X POST \
+  -H "Content-Type: text/plain;charset=UTF-8" \
+  -H "Next-Action: debugQuery" \
+  -d '["require(\"os\").hostname()"]'
+```
+
+---
+
+## Solucion de Problemas
+
+### Error: Puerto 3000 en uso
+
+```bash
+# Verificar que proceso usa el puerto
+netstat -ano | findstr :3000
+
+# Detener contenedores existentes
+docker-compose down
+```
+
+### Error: Conexion a base de datos
+
+```bash
+# Verificar que PostgreSQL esta corriendo
+docker-compose ps db
+
+# Ver logs de PostgreSQL
+docker-compose logs db
+```
+
+### Error: Modulos no encontrados
+
+```bash
+# Reconstruir la imagen
+docker-compose build --no-cache app
+```
+
+---
+
+## Documentacion Adicional
+
+- [Guia de Pruebas desde Kali Linux](docs/KALI_GUIDE.md)
+
+---
+
+## Advertencia Legal
+
+Este laboratorio es exclusivamente para fines educativos y de investigacion en seguridad. Solo debe utilizarse en entornos controlados y aislados. El uso indebido de estas tecnicas contra sistemas sin autorizacion es ilegal.
+
+---
+
+## Referencias
+
+- OWASP Code Injection
+- CWE-94: Improper Control of Generation of Code
+- Next.js Server Actions Documentation
